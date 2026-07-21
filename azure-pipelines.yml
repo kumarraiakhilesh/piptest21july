@@ -1,0 +1,101 @@
+trigger: none
+
+pool:
+  name: akhileshpipi
+
+stages:
+
+# 🔹 Stage 1: Format
+- stage: FORMAT
+  displayName: "Terraform Format Stage"
+  jobs:
+  - job: fmt_job
+    displayName: "Run Terraform Format"
+    steps:
+    - task: TerraformInstaller@1
+      displayName: "Install Terraform"
+      inputs:
+        terraformVersion: 'latest'
+
+    - script: terraform fmt -recursive
+      displayName: "Check Terraform Formatting"
+
+
+# 🔹 Stage 2: Validate
+- stage: VALIDATE
+  displayName: "Terraform Validate Stage"
+  dependsOn: FORMAT
+  jobs:
+  - job: validate_job
+    displayName: "Run Terraform Validate"
+    steps:
+    - task: TerraformInstaller@1
+      displayName: "Install Terraform"
+
+    - script: terraform init -backend=false
+      displayName: "Terraform Init (No Backend)"
+
+    - script: terraform validate
+      displayName: "Validate Terraform Code"
+
+
+# 🔹 Stage 3: Plan
+- stage: PLAN
+  displayName: "Terraform Plan Stage"
+  dependsOn: VALIDATE
+  jobs:
+  - job: plan_job
+    displayName: "Run Terraform Plan"
+    steps:
+    - task: TerraformInstaller@1
+      displayName: "Install Terraform"
+
+    - task: TerraformTask@5
+      displayName: "Terraform Init (Backend)"
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        backendServiceArm: 'akhilestserv'
+        backendAzureRmResourceGroupName: 'backendtest'
+        backendAzureRmStorageAccountName: 'akhileshtest'
+        backendAzureRmContainerName: 'canttest'
+        backendAzureRmKey: 'pipe.tfstate'
+
+    - task: TerraformTask@5
+      displayName: "Terraform Plan"
+      inputs:
+        provider: 'azurerm'
+        command: 'plan'
+        environmentServiceNameAzureRM: 'akhilestserv'
+
+
+# 🔹 Stage 4: Apply
+- stage: APPLY
+  displayName: "Terraform Apply Stage"
+  dependsOn: PLAN
+  condition: succeeded()
+  jobs:
+  - job: apply_job
+    displayName: "Run Terraform Apply"
+    steps:
+    - task: TerraformInstaller@1
+      displayName: "Install Terraform"
+
+    - task: TerraformTask@5
+      displayName: "Terraform Init (Backend)"
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        backendServiceArm: 'akhilestserv'
+        backendAzureRmResourceGroupName: 'backendtest'
+        backendAzureRmStorageAccountName: 'akhileshtest'
+        backendAzureRmContainerName: 'canttest'
+        backendAzureRmKey: 'pipe.tfstate'
+
+    - task: TerraformTask@5
+      displayName: "Terraform Apply Auto Approve"
+      inputs:
+        provider: 'azurerm'
+        command: 'apply'
+        environmentServiceNameAzureRM: 'akhilestserv'
+        commandOptions: '-auto-approve'
